@@ -1,0 +1,12 @@
+[Unit]
+Description=Fireplace video on the Pi desktop
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=exec
+Environment=WAYLAND_DISPLAY=wayland-0
+ExecStart=/usr/bin/python3 %h/.local/share/pi-fireplace/player.py
+Restart=on-failure
+RestartSec=8
+

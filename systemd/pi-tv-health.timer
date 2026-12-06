@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Domaci kino every minute
+
+[Timer]
+OnStartupSec=35s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
+

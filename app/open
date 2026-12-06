@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+action=${1:-home}
+case "$action" in
+  home|oneplay|jellyfin|netflix|fireplace|spotify|youtube|close|close-fireplace) ;;
+  *) exit 2 ;;
+esac
+systemctl --user start pi-tv.service
+origin=http://127.0.0.1:8773
+curl -fsS --retry 4 --retry-connrefused --retry-delay 1 --max-time 40 \
+  -X POST -H "Origin: $origin" "$origin/open/$action" >/dev/null
+

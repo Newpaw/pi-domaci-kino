@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="cs">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Domácí kino</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;color:#f7f5ff;background:#0b0b13}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at 29% -10%,#2d2250 0,transparent 58%),radial-gradient(ellipse at 100% 100%,#25150f 0,transparent 48%),#0b0b13}
+main{width:min(1660px,91vw);min-height:100dvh;margin:auto;display:flex;flex-direction:column;justify-content:center;padding:5vh 0}
+header{display:flex;align-items:end;justify-content:space-between;margin-bottom:clamp(24px,5vh,66px);gap:24px}
+h1{font-size:clamp(42px,8.4vh,96px);line-height:1;margin:0;font-weight:650;letter-spacing:-.065em}
+.time{text-align:right;white-space:nowrap}
+#clock{display:block;font-variant-numeric:tabular-nums;font-size:clamp(28px,5.5vh,60px);letter-spacing:-.04em;font-weight:550;line-height:1.04}
+#date{margin-top:7px;display:block;font-size:clamp(13px,1.9vh,23px);color:#c1b9cc}
+.apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(13px,1.4vw,27px)}
+.tile{position:relative;isolation:isolate;overflow:hidden;text-align:left;color:#fff;cursor:pointer;min-width:0;height:clamp(190px,42vh,475px);border:1px solid #ffffff36;border-radius:clamp(15px,2.1vw,30px);padding:clamp(14px,1.6vw,32px);display:flex;flex-direction:column;justify-content:flex-end;box-shadow:0 12px 25px #0006;transition:transform .18s ease,filter .18s ease,box-shadow .18s ease;font:inherit}
+.tile:focus,.tile:hover{outline:none;transform:translateY(-7px);box-shadow:0 0 0 3px #f6f0ff,0 0 0 7px #b4a1f879,0 22px 40px #0009;filter:brightness(1.13);z-index:2}
+.tile[aria-busy=true]{filter:brightness(.8)}
+.tile::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#07070ee8,transparent 75%)}
+.tile h2{margin:0 0 6px;font-size:clamp(23px,2.8vw,56px);font-weight:680;line-height:1;letter-spacing:-.055em}
+.tile p{margin:0;font-size:clamp(13px,1.18vw,22px);color:#ece8f0;line-height:1.25}
+.key{position:absolute;right:clamp(11px,1.3vw,24px);top:clamp(11px,1.3vw,24px);background:#10101c66;border:1px solid #ffffff46;border-radius:8px;min-width:2ch;padding:.2em .45em;text-align:center;font-size:clamp(12px,1.08vw,19px);color:#f4efff}
+.art{position:absolute;top:11%;left:50%;transform:translateX(-50%);width:73%;height:60%;pointer-events:none;z-index:-1}
+.oneplay{background:radial-gradient(ellipse at 85% 4%,#7540d2,transparent 68%),#351d67}
+.oneplay .art{border:clamp(12px,1.8vw,33px) solid #d5b9ffbf;border-radius:49% 51% 56% 44%;width:61%;aspect-ratio:1;height:auto;top:13%;transform:translateX(-50%) rotate(-24deg);box-shadow:0 0 44px #b880ffd4,inset 0 0 36px #b880ffac}
+.jellyfin{background:radial-gradient(ellipse at 72% 15%,#23538b,transparent 72%),#14274f}
+.jellyfin .art::before,.jellyfin .art::after{content:"";position:absolute;inset:10% 12%;clip-path:polygon(50% 0,100% 90%,93% 100%,7% 100%,0 90%);background:linear-gradient(125deg,#51dcff,#ab83ff 78%)}
+.jellyfin .art::after{inset:35% 33% 26%;background:#213b6a}
+.netflix{background:radial-gradient(ellipse at 58% 17%,#72232f,transparent 69%),#3e111e}
+.netflix .art{width:43%;top:16%;height:47%;background:linear-gradient(69deg,transparent 38%,#ff384f 39% 59%,transparent 60%),linear-gradient(90deg,#bd2037 0 22%,transparent 23% 77%,#d5273b 78% 100%);filter:drop-shadow(0 5px 24px #ff283633)}
+.fireplace{background:radial-gradient(ellipse at 53% 20%,#945327,transparent 65%),#4d2819}
+.fireplace .art{top:12%;width:60%;height:51%;filter:drop-shadow(0 0 30px #ff652ad1)}
+.fireplace .art::before,.fireplace .art::after{content:"";position:absolute;height:84%;width:66%;left:17%;top:7%;border-radius:68% 32% 62% 38%;background:linear-gradient(155deg,#ffdfa4 11%,#f4953b 45%,#da4230 91%);transform:rotate(-30deg)}
+.fireplace .art::after{height:56%;width:39%;left:34%;top:33%;border-radius:75% 25% 63% 37%;background:linear-gradient(160deg,#fff1bc,#ffc064 61%,#ed641a);transform:rotate(12deg)}
+footer{margin-top:clamp(19px,4.2vh,53px);display:flex;align-items:center;gap:clamp(12px,2vw,34px);color:#c9c1d5;font-size:clamp(12px,1.22vw,21px)}
+footer span{white-space:nowrap}
+kbd{font:inherit;color:#f6eeff;background:#ffffff0b;border:1px solid #ffffff30;border-radius:6px;padding:.13em .38em;margin-right:.27em}
+#notice{margin:0 0 0 auto;color:#ffcdab;text-align:right}
+@media(max-aspect-ratio:6/5){.apps{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{height:25vh}footer{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+
+.apps{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(13px,1.3vw,24px)}
+.tile{height:clamp(132px,29vh,335px);padding:clamp(12px,1.35vw,27px)}
+.tile h2{font-size:clamp(22px,2.4vw,47px)}
+header{margin-bottom:clamp(20px,3.8vh,44px)}
+h1{font-size:clamp(36px,7.3vh,81px)}
+footer{margin-top:clamp(17px,3.3vh,36px);gap:clamp(10px,1.35vw,28px)}
+.oneplay .art{width:min(26%,14vh);border-width:clamp(9px,1.1vw,22px)}
+.jellyfin .art{width:37%}
+.netflix .art{width:min(20%,11vh)}
+.fireplace .art{width:min(32%,17vh)}
+.spotify{background:radial-gradient(ellipse at 68% 7%,#2a754a,transparent 71%),#173b31}
+.spotify .art{width:min(34%,17vh);height:auto;aspect-ratio:1;top:10%;border-radius:50%;background:#61dd91;box-shadow:0 10px 38px #1ebd6440}
+.spotify .art i,.spotify .art i::before,.spotify .art i::after{position:absolute;height:45%;width:70%;left:15%;top:32%;border-radius:50%;border-top:clamp(4px,.45vw,8px) solid #173b31;transform:rotate(9deg);content:""}
+.spotify .art i::before,.spotify .art i::after{width:91%;height:100%;top:28%;left:3%;transform:none}
+.spotify .art i::after{width:75%;top:60%;left:8%}
+.youtube{background:radial-gradient(ellipse at 70% 8%,#8c2635,transparent 69%),#4d1720}
+.youtube .art{width:min(34%,21vh);height:44%;top:17%;border-radius:22%;background:linear-gradient(145deg,#ff424d,#bd182b);box-shadow:0 13px 38px #ff445142}
+.youtube .art::before{content:"";position:absolute;inset:30% 34% 30% 39%;background:#fff;clip-path:polygon(0 0,100% 50%,0 100%)}
+@media(max-aspect-ratio:6/5){.apps{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{height:20vh}footer{flex-wrap:wrap}}
+</style>
+<main>
+<header><h1>Domácí kino</h1><div class="time"><time id="clock"></time><span id="date"></span></div></header>
+<section class="apps" aria-label="Přehrávání">
+<button class="tile oneplay" data-app="oneplay"><span class="art" aria-hidden="true"></span><span class="key" aria-hidden="true">1</span><h2>Oneplay</h2><p>Živá TV a sport</p></button>
+<button class="tile jellyfin" data-app="jellyfin"><span class="art" aria-hidden="true"></span><span class="key" aria-hidden="true">2</span><h2>Jellyfin</h2><p>Domácí knihovna</p></button>
+<button class="tile netflix" data-app="netflix"><span class="art" aria-hidden="true"></span><span class="key" aria-hidden="true">3</span><h2>Netflix</h2><p>Filmy a seriály</p></button>
+<button class="tile fireplace" data-app="fireplace"><span class="art" aria-hidden="true"></span><span class="key" aria-hidden="true">4</span><h2>Krb</h2><p>Živý přenos</p></button>
+<button class="tile spotify" data-app="spotify"><span class="art" aria-hidden="true"><i></i></span><span class="key" aria-hidden="true">5</span><h2>Spotify</h2><p>Hudba a podcasty</p></button>
+<button class="tile youtube" data-app="youtube"><span class="art" aria-hidden="true"></span><span class="key" aria-hidden="true">6</span><h2>YouTube</h2><p>Videa a živé přenosy</p></button>
+</section>
+<footer><span><kbd>&#8592;</kbd><kbd>&#8593;</kbd><kbd>&#8595;</kbd><kbd>&#8594;</kbd> Výběr</span><span><kbd>Enter</kbd> Otevřít</span><span><kbd>Super</kbd><kbd>Esc</kbd> Domů</span><span><kbd>Super</kbd><kbd>1&#8211;6</kbd> Rychl&#225; volba</span><span><kbd>Super</kbd><kbd>Backspace</kbd> Zav&#345;&#237;t</span><p id="notice" role="status"></p></footer>
+</main>
+<script>
+const tiles = [...document.querySelectorAll('.tile')];
+const clock = document.querySelector('#clock');
+const date = document.querySelector('#date');
+const notice = document.querySelector('#notice');
+let lastInput = Date.now();
+let pending = false;
+function updateClock() {
+  const now = new Date();
+  clock.textContent = new Intl.DateTimeFormat('cs-CZ',{hour:'numeric',minute:'2-digit'}).format(now);
+  date.textContent = new Intl.DateTimeFormat('cs-CZ',{weekday:'long',day:'numeric',month:'long'}).format(now);
+}
+async function openTile(index, idle = false) {
+  if (pending) return;
+  const tile = tiles[index];
+  pending = true;
+  tile.setAttribute('aria-busy','true');
+  if (!idle) notice.textContent = 'Otevírám…';
+  try {
+    const response = await fetch('/open/' + (idle ? 'idle' : tile.dataset.app), {method:'POST'});
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    notice.textContent = '';
+  } catch {
+    notice.textContent = 'Spuštění se nepodařilo. Zkus to znovu.';
+  } finally {
+    pending = false;
+    tile.removeAttribute('aria-busy');
+    lastInput = Date.now();
+  }
+}
+tiles.forEach((tile,index) => tile.addEventListener('click',() => openTile(index)));
+addEventListener('pointermove',() => {lastInput = Date.now();},{passive:true});
+addEventListener('keydown',event => {
+  lastInput = Date.now();
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const index = Math.max(0,tiles.indexOf(document.activeElement));
+  const columns = matchMedia('(max-aspect-ratio:6/5)').matches ? 2 : 3;
+  const direction = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[event.key];
+  if (direction) {
+    event.preventDefault();
+    tiles[(index + direction + tiles.length)%tiles.length].focus();
+  } else if (/^[1-6]$/.test(event.key)) {
+    event.preventDefault();
+    openTile(Number(event.key)-1);
+  }
+});
+setInterval(() => {
+  updateClock();
+  if (!document.hidden && Date.now() - lastInput >= 10*60*1000) openTile(3,true);
+},5000);
+updateClock();
+tiles[0].focus();
+</script>
+</html>

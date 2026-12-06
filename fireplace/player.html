@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="cs">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Krb</title>
+<style>
+html,body,#player{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
+iframe{display:block;border:0}
+iframe#player{width:66.6667vw;height:66.6667vh;transform:scale(1.5);transform-origin:top left}
+#status{position:fixed;bottom:1.5rem;left:1.5rem;padding:.7rem 1rem;background:#171717;color:#fff;font:1rem system-ui;border-radius:.4rem}
+#status a{color:inherit;margin-left:1rem}
+</style>
+<div id="player"></div>
+<div id="status"><span id="message">Připojuji živý krb…</span><a id="watch" hidden href="https://www.youtube.com/watch?v=aeN0kuZ3bn0">Otevřít na YouTube</a></div>
+<script>
+const statusBox = document.querySelector('#status');
+const message = document.querySelector('#message');
+const watchLink = document.querySelector('#watch');
+let player, lock, playerError = null;
+let phase = 'connecting';
+let lastTime = -1;
+let lastProgress = Date.now();
+
+async function keepScreenOn() {
+  if (lock && !lock.released || document.hidden) return;
+  try { lock = await navigator.wakeLock.request('screen'); } catch {}
+}
+document.addEventListener('visibilitychange', keepScreenOn);
+
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player('player', {
+    width: '100%', height: '100%', videoId: 'aeN0kuZ3bn0',
+    playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0, origin: location.origin },
+    events: {
+      onReady(event) {
+        event.target.mute();
+        event.target.playVideo();
+      },
+      onStateChange(event) {
+        const labels = { '-1':'connecting', 0:'ended', 1:'playing', 2:'paused', 3:'buffering', 5:'cued' };
+        phase = labels[event.data] || 'connecting';
+        if (phase === 'playing') {
+          statusBox.hidden = true;
+          keepScreenOn();
+        }
+        if (phase === 'paused') lastProgress = Date.now();
+      },
+      onAutoplayBlocked() {
+        phase = 'autoplay-blocked';
+        message.textContent = 'Klikni na video pro spuštění.';
+        statusBox.hidden = false;
+      },
+      onError(event) {
+        playerError = event.data;
+        phase = 'error';
+        message.textContent = 'Přenos se nepodařilo načíst (' + playerError + ').';
+        watchLink.hidden = false;
+        statusBox.hidden = false;
+      }
+    }
+  });
+};
+
+setInterval(() => {
+  const position = Number(player?.getCurrentTime?.() || 0);
+  if (position !== lastTime || phase === 'paused') {
+    lastTime = position;
+    lastProgress = Date.now();
+  }
+  fetch('/status', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({phase, position, error: playerError, wakeLock: Boolean(lock && !lock.released), quality: player?.getPlaybackQuality?.() || null, viewport: [innerWidth, innerHeight, screen.width, screen.height]})
+  }).catch(() => {});
+  if (['paused', 'autoplay-blocked'].includes(phase) || [101, 150, 153].includes(playerError)) return;
+  if (Date.now() - lastProgress > 90000) location.reload();
+}, 5000);
+</script>
+<script async src="https://www.youtube.com/iframe_api"></script>

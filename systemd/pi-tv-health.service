@@ -1,0 +1,10 @@
+[Unit]
+Description=Domaci kino playback and launcher health
+
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=20
+SyslogIdentifier=pi-tv-health
+ExecStart=/usr/bin/python3 %h/.local/share/pi-tv/health.py
+
