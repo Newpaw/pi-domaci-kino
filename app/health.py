@@ -64,6 +64,7 @@ def classify(launcher, fire_unit, menu, player, previous, now):
         phase = None
     error = (player or {}).get("error")
     quality = (player or {}).get("quality")
+    scene = (player or {}).get("scene")
     snapshot = {
         "target": target,
         "launcher": launcher.get("ActiveState"),
@@ -71,6 +72,7 @@ def classify(launcher, fire_unit, menu, player, previous, now):
         "fireplace": fire_unit.get("ActiveState"),
         "fireplace_restarts": fire_unit.get("NRestarts"),
         "phase": phase if run_fire else None,
+        "scene": scene if run_fire and scene in {"fireplace", "nature", "rain"} else None,
         "quality": quality if run_fire and quality in {"tiny","small","medium","large","hd720","hd1080","hd1440","hd2160","highres","auto"} else None,
     }
     playback = {}
@@ -79,7 +81,8 @@ def classify(launcher, fire_unit, menu, player, previous, now):
         if isinstance(position, (int, float)):
             old = previous.get("playback", {})
             previous_position = old.get("position")
-            still = isinstance(previous_position, (int, float)) and abs(position - previous_position) < .05
+            same_scene = previous.get("snapshot", {}).get("scene") == snapshot["scene"]
+            still = same_scene and isinstance(previous_position, (int, float)) and abs(position - previous_position) < .05
             playback = {"position": position, "unchanged_since": old["unchanged_since"] if still else now}
 
     if launcher.get("ActiveState") != "active":

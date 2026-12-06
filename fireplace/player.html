@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Krb</title>
+<title>Kulisa</title>
 <style>
 html,body,#player{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
 iframe{display:block;border:0}
@@ -12,25 +12,95 @@ iframe#player{width:66.6667vw;height:66.6667vh;transform:scale(1.5);transform-or
 #status a{color:inherit;margin-left:1rem}
 </style>
 <div id="player"></div>
-<div id="status"><span id="message">Připojuji živý krb…</span><a id="watch" hidden href="https://www.youtube.com/watch?v=aeN0kuZ3bn0">Otevřít na YouTube</a></div>
+<div id="status"><span id="message">Načítám kulisu…</span><a id="watch" hidden>Otevřít na YouTube</a></div>
 <script>
+const scenes = [
+  { key: 'fireplace', label: 'Krb', id: 'aeN0kuZ3bn0' },
+  { key: 'nature', label: 'Příroda', id: 'BHACKCNDMW8' },
+  { key: 'rain', label: 'Déšť', id: 'Fo86ejBxq2Q' },
+];
+const rotationMs = 30 * 60 * 1000;
+const stallMs = 90000;
+const retryMs = 60000;
 const statusBox = document.querySelector('#status');
 const message = document.querySelector('#message');
 const watchLink = document.querySelector('#watch');
+
+function initialScene() {
+  try {
+    const saved = Number(localStorage.getItem('ambient-next'));
+    const index = Number.isInteger(saved) && scenes[saved] ? saved : 0;
+    localStorage.setItem('ambient-next', (index + 1) % scenes.length);
+    return index;
+  } catch {
+    return 0;
+  }
+}
+
+let index = initialScene();
 let player, lock, playerError = null;
 let phase = 'connecting';
-let lastTime = -1;
-let lastProgress = Date.now();
+let lastPosition = null;
+let lastProgress = performance.now();
+let lastTick = lastProgress;
+let playedMs = 0;
+let retryAt = 0;
+const failed = new Set();
+
+function show(text, link = false) {
+  message.textContent = text;
+  watchLink.href = 'https://www.youtube.com/watch?v=' + scenes[index].id;
+  watchLink.hidden = !link;
+  statusBox.hidden = false;
+}
 
 async function keepScreenOn() {
-  if (lock && !lock.released || document.hidden) return;
+  if (phase !== 'playing' || document.hidden || (lock && !lock.released)) return;
   try { lock = await navigator.wakeLock.request('screen'); } catch {}
 }
 document.addEventListener('visibilitychange', keepScreenOn);
 
+function advance() {
+  const now = performance.now();
+  index = (index + 1) % scenes.length;
+  phase = 'connecting';
+  playerError = null;
+  lastPosition = null;
+  lastProgress = lastTick = now;
+  playedMs = retryAt = 0;
+  show('Načítám: ' + scenes[index].label);
+  player.loadVideoById(scenes[index].id);
+}
+
+function sceneFailed(error) {
+  if (retryAt) return;
+  phase = 'error';
+  playerError = error;
+  failed.add(index);
+  if (failed.size < scenes.length) {
+    advance();
+    return;
+  }
+  retryAt = performance.now() + retryMs;
+  show('Kulisa není dostupná. Za chvíli ji zkusím znovu.', true);
+}
+
+function report(position) {
+  fetch('/status', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      scene: scenes[index].key, phase, position, error: playerError,
+      wakeLock: Boolean(lock && !lock.released),
+      quality: player?.getPlaybackQuality?.() || null,
+      viewport: [innerWidth, innerHeight, screen.width, screen.height],
+    })
+  }).catch(() => {});
+}
+
 window.onYouTubeIframeAPIReady = () => {
   player = new YT.Player('player', {
-    width: '100%', height: '100%', videoId: 'aeN0kuZ3bn0',
+    width: '100%', height: '100%', videoId: scenes[index].id,
     playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0, origin: location.origin },
     events: {
       onReady(event) {
@@ -38,43 +108,60 @@ window.onYouTubeIframeAPIReady = () => {
         event.target.playVideo();
       },
       onStateChange(event) {
+        if (retryAt) return;
+        const now = performance.now();
         const labels = { '-1':'connecting', 0:'ended', 1:'playing', 2:'paused', 3:'buffering', 5:'cued' };
         phase = labels[event.data] || 'connecting';
-        if (phase === 'playing') {
+        lastTick = now;
+        if (phase === 'ended') {
+          advance();
+        } else if (phase === 'playing') {
+          lastProgress = now;
           statusBox.hidden = true;
           keepScreenOn();
+        } else if (phase === 'paused') {
+          lastProgress = now;
         }
-        if (phase === 'paused') lastProgress = Date.now();
       },
       onAutoplayBlocked() {
         phase = 'autoplay-blocked';
-        message.textContent = 'Klikni na video pro spuštění.';
-        statusBox.hidden = false;
+        show('Klikni na video pro spuštění.');
       },
       onError(event) {
-        playerError = event.data;
-        phase = 'error';
-        message.textContent = 'Přenos se nepodařilo načíst (' + playerError + ').';
-        watchLink.hidden = false;
-        statusBox.hidden = false;
+        sceneFailed(event.data);
       }
     }
   });
 };
 
 setInterval(() => {
+  const now = performance.now();
+  const elapsed = now - lastTick;
+  lastTick = now;
   const position = Number(player?.getCurrentTime?.() || 0);
-  if (position !== lastTime || phase === 'paused') {
-    lastTime = position;
-    lastProgress = Date.now();
+  if (phase === 'playing' && position !== lastPosition) {
+    if (lastPosition !== null) playedMs += Math.min(elapsed, 5000);
+    lastPosition = position;
+    lastProgress = now;
+    failed.clear();
+  } else if (phase === 'paused') {
+    lastProgress = now;
   }
-  fetch('/status', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({phase, position, error: playerError, wakeLock: Boolean(lock && !lock.released), quality: player?.getPlaybackQuality?.() || null, viewport: [innerWidth, innerHeight, screen.width, screen.height]})
-  }).catch(() => {});
-  if (['paused', 'autoplay-blocked'].includes(phase) || [101, 150, 153].includes(playerError)) return;
-  if (Date.now() - lastProgress > 90000) location.reload();
+  report(position);
+  if (retryAt) {
+    if (now >= retryAt) {
+      failed.clear();
+      advance();
+    }
+    return;
+  }
+  if (phase === 'paused' || phase === 'autoplay-blocked') return;
+  if (phase === 'playing' && playedMs >= rotationMs) {
+    advance();
+  } else if (now - lastProgress > stallMs) {
+    if (player?.loadVideoById) sceneFailed(null);
+    else location.reload();
+  }
 }, 5000);
 </script>
 <script async src="https://www.youtube.com/iframe_api"></script>
